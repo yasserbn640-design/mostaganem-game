@@ -1,0 +1,28 @@
+name: Build IPA
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/build.yml', 'ios-project.zip']
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          unzip -q ios-project.zip -d src
+          cd src
+          APP=Payload/Game.app
+          mkdir -p $APP
+          xcrun --sdk iphoneos swiftc -target arm64-apple-ios15.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            -parse-as-library -O App.swift -o $APP/Game
+          cp -R Info.plist www AppIcon*.png $APP/
+          zip -qr ../mostaganem.ipa Payload
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create ios-$GITHUB_RUN_NUMBER mostaganem.ipa --title "iOS $GITHUB_RUN_NUMBER" --notes "IPA"
